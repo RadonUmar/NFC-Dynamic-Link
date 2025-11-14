@@ -7,11 +7,19 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DB_FILE = path.join(__dirname, 'db.json');
 
-// In-memory storage for Vercel (serverless environment)
-let memoryStore = null;
+// Vercel KV storage (lazy loaded)
+let kv = null;
+
+async function getKV() {
+  if (!kv) {
+    const { kv: vercelKV } = await import('@vercel/kv');
+    kv = vercelKV;
+  }
+  return kv;
+}
 
 export async function readDB() {
-  // Try file-based storage first (local development)
+  // Use file-based storage for local development
   if (process.env.VERCEL !== '1') {
     try {
       const data = await fs.readFile(DB_FILE, 'utf8');
@@ -24,12 +32,16 @@ export async function readDB() {
     }
   }
 
-  // Use in-memory storage for Vercel
-  // Note: This resets on each deployment. For production, use Vercel KV or a database
-  if (!memoryStore) {
-    memoryStore = { mappings: {} };
+  // Use Vercel KV for production (persistent storage)
+  try {
+    const kvStore = await getKV();
+    const data = await kvStore.get('nfc-mappings');
+    return data || { mappings: {} };
+  } catch (error) {
+    console.error('Error reading from Vercel KV:', error);
+    // Fallback to empty data if KV fails
+    return { mappings: {} };
   }
-  return memoryStore;
 }
 
 export async function writeDB(data) {
@@ -39,6 +51,12 @@ export async function writeDB(data) {
     return;
   }
 
-  // Update in-memory storage for Vercel
-  memoryStore = data;
+  // Write to Vercel KV for production
+  try {
+    const kvStore = await getKV();
+    await kvStore.set('nfc-mappings', data);
+  } catch (error) {
+    console.error('Error writing to Vercel KV:', error);
+    throw error;
+  }
 }
