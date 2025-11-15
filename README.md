@@ -4,6 +4,8 @@ A minimal fullstack application for managing NFC tag redirects. NFC tags point t
 
 **Network Access:** This app is configured to be accessible from any device on your local WiFi network, perfect for testing NFC tags on your phone!
 
+![NFC Redirect Manager Screenshot](Homepage.png)
+
 ## Features
 
 - **Network Accessible:** Works from any device on your WiFi (phone, tablet, computer)
